@@ -155,6 +155,16 @@ docs/             GitHub Pages demo
 
 **The UI.** [`web/terminal.src.html`](web/terminal.src.html) is plain HTML, CSS and a canvas chart. `python3 tools/build_html.py` inlines the engine and writes it to `crates/server/src/assets/terminal.html`, which the server embeds with `include_str!`, and to `docs/index.html`, the demo. To work on the UI without building Rattle, run `node tools/dev-server.mjs` and open http://127.0.0.1:8080. It serves the same API from the browser engine and labels itself `LIVE · DEV SERVER`.
 
+## Install it as an app
+
+`docs/` is an installable web app: serve it over HTTPS (GitHub Pages works) and add it from the browser. It opens in its own window, starts without a connection, and follows the system's light or dark setting.
+
+- **iPhone and iPad:** Safari, Share, Add to Home Screen.
+- **Android:** Chrome, menu, Install app.
+- **Mac, Windows, Linux:** Chrome or Edge, the install icon in the address bar. On a Mac, Safari's File, Add to Dock also works.
+
+The paper account, alerts and drawings are saved on each device and are not synced. Stops, targets, pending orders and alerts are checked only while the app is open.
+
 ## HTTP API
 
 Parameters go in the query string. Prices and quantities are decimals.

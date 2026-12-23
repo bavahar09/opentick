@@ -608,6 +608,32 @@
       this.engine.modifyPosition(id, slM, tpM); return { ok: true };
     }
     async resetAccount() { this.engine.reset(); this.seenRejected = this.engine.rejectedTotal; return { ok: true }; }
+    // The paper account and alerts as plain data, so the page can keep them between visits.
+    exportState() {
+      const e = this.engine;
+      return { v: 1, balance: e.balance, realized: e.realized, fees: e.fees, nextId: e.nextId, rejectedTotal: e.rejectedTotal, nextAlertId: this.nextAlertId,
+               orders: e.orders, positions: e.positions, fills: e.fills, closed: e.closed, rejected: e.rejected, alerts: this.alerts };
+    }
+    // Restores exportState() data. Anything malformed is refused as a whole: returns false and changes nothing.
+    importState(raw) {
+      let s; try { s = JSON.parse(JSON.stringify(raw)); } catch (_) { return false; }
+      if (!s || s.v !== 1) return false;
+      const int = (...v) => v.every(Number.isSafeInteger), known = (x) => this.markets.some((m) => m.inst.id === x.symbolId);
+      const side = (x) => x.side === 'LONG' || x.side === 'SHORT';
+      const rows = (list, max, ok) => Array.isArray(list) && list.length <= max && list.every((x) => x && known(x) && int(x.id) && ok(x));
+      const order = (o) => side(o) && KINDS.includes(o.kind) && o.qty > 0 && int(o.qty, o.limit, o.stop, o.sl, o.tp, o.reserved);
+      const ok = int(s.balance, s.realized, s.fees, s.nextId, s.rejectedTotal, s.nextAlertId)
+        && rows(s.orders, MAX_PENDING_ORDERS, order) && rows(s.rejected, HISTORY_LIMIT, order)
+        && rows(s.positions, MAX_POSITIONS, (x) => side(x) && x.qty > 0 && x.entry > 0 && int(x.qty, x.entry, x.mark, x.sl, x.tp, x.margin, x.pnl))
+        && rows(s.fills, HISTORY_LIMIT, (x) => side(x) && int(x.qty, x.price, x.fee))
+        && rows(s.closed, HISTORY_LIMIT, (x) => side(x) && int(x.qty, x.entry, x.exit, x.pnl, x.fee))
+        && rows(s.alerts, MAX_ALERTS, (a) => [a.p1, a.p2, a.t1, a.t2, a.last].every(Number.isFinite) && typeof a.label === 'string');
+      if (!ok) return false;
+      const e = this.engine;
+      for (const k of ['balance', 'realized', 'fees', 'nextId', 'rejectedTotal', 'orders', 'positions', 'fills', 'closed', 'rejected']) e[k] = s[k];
+      this.alerts = s.alerts; this.nextAlertId = s.nextAlertId; this.seenRejected = s.rejectedTotal;
+      return true;
+    }
     async alertsList(sym) { return this.alerts.filter((a) => !sym || a.symbolId === sym).map(({ last, ...a }) => a); }
     async createAlert(q) {
       this.market(q.symbol);

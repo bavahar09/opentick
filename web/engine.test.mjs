@@ -336,6 +336,27 @@ await be.replayAction({ symbol: 1, action: 'stop' });
   await assert.rejects(OT.LiveBackend.create({ fetch: async () => ({ ok: false, status: 451, json: async () => ({}) }), WebSocket: FakeWS }));
   console.log('ok   live backend (fake Binance): candles, stream, alerts, orders, depth, replay, fallback');
 }
+// ---------- saved account: survives a restart, and damaged data is refused whole ----------
+{
+  const opts = { autoTick: false, minutes: 60 }, one = new OT.LocalBackend(opts);
+  await one.placeOrder({ symbol: 1, side: 'LONG', qty: 0.1 });
+  await one.placeOrder({ symbol: 2, side: 'LONG', kind: 'LIMIT', qty: 1, price: 100 });
+  await one.createAlert({ symbol: 1, kind: 'horizontal', p1: 50000, label: 'x' });
+  const saved = JSON.parse(JSON.stringify(one.exportState())), two = new OT.LocalBackend(opts);
+  assert.equal(two.importState(saved), true);
+  assert.deepEqual(await two.account(), await one.account());
+  assert.deepEqual(await two.alertsList(0), await one.alertsList(0));
+  const id = (await two.account()).positions[0].id;
+  await two.placeOrder({ symbol: 3, side: 'SHORT', qty: 1 });
+  assert.equal((await two.account()).positions.filter((p) => p.id === id).length, 1);
+  await two.closePosition(id);
+  const three = new OT.LocalBackend(opts), fresh = JSON.stringify(three.exportState());
+  for (const bad of [null, {}, { ...saved, v: 2 }, { ...saved, balance: null }, { ...saved, positions: [{ ...saved.positions[0], qty: 'x' }] }, { ...saved, alerts: 5 }]) {
+    assert.equal(three.importState(bad), false);
+    assert.equal(JSON.stringify(three.exportState()), fresh);
+  }
+  console.log('ok   saved account: round trip, new ids stay unique, damaged data refused');
+}
 // ---------- remote backend: sends X-OpenTick, and a full close sends no qty ----------
 {
   const sent = [];
@@ -350,4 +371,4 @@ await be.replayAction({ symbol: 1, action: 'stop' });
   delete globalThis.fetch;
   console.log('ok   remote backend: request header, token and close parameters');
 }
-console.log(`\n${passed + 4} tests passed`);
+console.log(`\n${passed + 5} tests passed`);
