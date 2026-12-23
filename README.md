@@ -163,6 +163,8 @@ docs/             GitHub Pages demo
 - **Android:** Chrome, menu, Install app.
 - **Mac, Windows, Linux:** Chrome or Edge, the install icon in the address bar. On a Mac, Safari's File, Add to Dock also works.
 
+Search covers US stocks and ETFs, plus coins that Binance trades against USDT or USDC. Coins priced finer than a millionth of a dollar, such as SHIB and PEPE, are left out because the paper account cannot represent them. Stock prices need a free [Twelve Data](https://twelvedata.com/pricing) key, entered in the app and saved only on that device. They refresh about once a minute while the US market is open and the app is on screen. Stock orders do not fill while the market is closed.
+
 The paper account, alerts and drawings are saved on each device and are not synced. Stops, targets, pending orders and alerts are checked only while the app is open.
 
 ## HTTP API

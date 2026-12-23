@@ -336,6 +336,81 @@ await be.replayAction({ symbol: 1, action: 'stop' });
   await assert.rejects(OT.LiveBackend.create({ fetch: async () => ({ ok: false, status: 451, json: async () => ({}) }), WebSocket: FakeWS }));
   console.log('ok   live backend (fake Binance): candles, stream, alerts, orders, depth, replay, fallback');
 }
+// ---------- stocks and added coins ----------
+{
+  const at = (s) => Date.parse(s);
+  assert.equal(OT.usSession(at('2026-12-22T14:29:00Z')), false, 'winter: before 9:30');
+  assert.equal(OT.usSession(at('2026-12-22T14:30:00Z')), true, 'winter: opens 14:30 UTC');
+  assert.equal(OT.usSession(at('2026-12-22T21:00:00Z')), false, 'winter: closes 21:00 UTC');
+  assert.equal(OT.usSession(at('2026-07-01T13:30:00Z')), true, 'summer: opens 13:30 UTC');
+  assert.equal(OT.usSession(at('2026-12-19T16:00:00Z')), false, 'Saturday');
+  const calls = []; let price = 340, open = true, fail = null;
+  const J = (x) => ({ ok: true, status: 200, json: async () => x });
+  const fetch = async (url, init) => {
+    calls.push(url);
+    if (url.includes('twelvedata')) {
+      if (url.includes('symbol_search')) return J({ data: [
+        { symbol: 'AAPL', instrument_name: 'Apple Inc.', exchange: 'NASDAQ', mic_code: 'XNGS', country: 'United States', currency: 'USD', instrument_type: 'Common Stock' },
+        { symbol: 'AAPL', instrument_name: 'Apple Inc.', exchange: 'IEX', mic_code: 'IEXG', country: 'United States', currency: 'USD', instrument_type: 'Common Stock' },
+        { symbol: 'APC', instrument_name: 'Apple', exchange: 'XETR', mic_code: 'XETR', country: 'Germany', currency: 'EUR', instrument_type: 'Common Stock' }] });
+      assert.equal(init.headers.Authorization, 'apikey k'); assert.ok(!url.includes('apikey'), 'the key never goes in the address');
+      if (fail) return J({ status: 'error', ...fail });
+      if (url.includes('/quote')) return J({ close: String(price), previous_close: '320', is_market_open: open });
+      return J({ status: 'ok', values: [{ datetime: '2026-12-21 20:45:00', open: '330', high: '335', low: '329', close: '334', volume: '5' }, { datetime: '2026-12-22 14:30:00', open: '336', high: '341', low: '335', close: String(price), volume: '9' }] });
+    }
+    if (url.includes('exchangeInfo')) return J({ symbols: [['DOGE', 'USDT', '0.00001'], ['PEPE', 'USDT', '0.00000001'], ['DOGE', 'BTC', '0.00000001']].map(([b, q, k]) => ({ symbol: b + q, baseAsset: b, quoteAsset: q, filters: [{ filterType: 'PRICE_FILTER', tickSize: k }] })) });
+    if (url.includes('ticker/24hr?symbol=')) return J({ lastPrice: '0.2', priceChangePercent: '3' });
+    if (url.includes('klines')) return J([[Date.now() - 60000, '100', '101', '99', '100', '1']]);
+    return J([]);
+  };
+  let sock; class WS { constructor(u) { this.url = u; sock = this; } close() {} }
+  const mk = (o) => OT.LiveBackend.create({ fetch, WebSocket: WS, ...o });
+  const be = await mk({}); clearInterval(be.timer); clearInterval(be.stockTimer);
+  const hits = await be.searchStocks('apple');
+  assert.deepEqual(hits.map((x) => x.symbol + x.mic), ['AAPLXNGS'], 'US listings only, once each');
+  assert.deepEqual((await be.searchCoins('dogecoin')).map((x) => x.symbol), ['DOGEUSDT'], 'by name; dollar pairs only');
+  assert.equal((await be.searchCoins('pepe')).length, 0);
+  await assert.rejects(be.addInstrument(hits[0]), (e) => e.needKey === true);
+  assert.equal(be.markets.length, 4, 'a failed add leaves nothing behind');
+  await be.setStockKey('k');
+  const id = await be.addInstrument(hits[0]), coin = await be.addInstrument((await be.searchCoins('doge'))[0]);
+  assert.notEqual(id, coin); assert.equal(await be.addInstrument(hits[0]), id, 'adding again gives the same id');
+  assert.ok(sock.url.includes('dogeusdt@aggTrade') && !sock.url.toLowerCase().includes('aapl'));
+  const c = await be.candles({ symbol: id, tf: '15m', limit: 100 });
+  assert.equal(c.candles[1].t, Date.UTC(2026, 11, 22, 14, 30) / 1000);
+  // open market: an order fills at a price fetched for it, and ticks do not draw extra bars
+  let isOpen = true; be.stockOpen = () => isOpen;
+  price = 350; be.market(id).quotedAt = 0;
+  assert.equal((await be.placeOrder({ symbol: id, side: 'LONG', kind: 'MARKET', qty: 2 })).filled, true);
+  const pos = (await be.account()).positions[0]; assert.equal(pos.entry, 350);
+  be.tick(Date.now() + 1e8); assert.equal((await be.candles({ symbol: id, tf: '15m', limit: 100 })).candles.length, 2);
+  // closed market: nothing fills or closes, stops do not fire, limit orders wait even at a good price
+  isOpen = false; price = 300; be.market(id).quotedAt = 0;
+  await be.modifyPosition(pos.id, 345, 0);
+  await assert.rejects(be.placeOrder({ symbol: id, side: 'LONG', kind: 'MARKET', qty: 1 }), /closed/);
+  await assert.rejects(be.closePosition(pos.id), /closed/);
+  assert.equal((await be.placeOrder({ symbol: id, side: 'LONG', kind: 'LIMIT', qty: 1, price: 310 })).filled, false);
+  be.tick(Date.now()); assert.equal((await be.account()).positions.length, 1);
+  // the next open price triggers both
+  isOpen = true; be.market(id).quotedAt = 0; be.tdUsed = []; await be.stockQuote(be.market(id)); be.tick(Date.now());
+  const a = await be.account(); assert.equal(a.closed[0].exit, 300); assert.equal(a.positions[0].entry, 300); assert.equal(a.orders.length, 0);
+  // removal: blocked while in use; the id and history survive a restart
+  assert.throws(() => be.unwatch(id), /Close its positions/);
+  await be.closePosition(a.positions[0].id); be.unwatch(id);
+  const two = await mk({ instruments: JSON.parse(JSON.stringify(be.exportInstruments())), stockKey: 'k' });
+  assert.equal(two.importState(be.exportState()), true, 'history of a removed symbol still loads');
+  assert.equal(two.market(id).inst.watched, false); assert.equal(await two.addInstrument(hits[0]), id);
+  const three = await mk({ instruments: [null, { id: 9 }, { id: 200, symbol: '<img>', tick: 1 }] });
+  assert.equal(three.markets.length, 4, 'damaged entries are dropped'); three.close();
+  // the budget: a ninth request in a minute is never sent
+  be.tdUsed = []; for (let i = 0; i < 8; i++) await be.stockQuote(be.market(id), true);
+  const n = calls.length; await assert.rejects(be.stockQuote(be.market(id), true), (e) => e.retryAt > Date.now()); assert.equal(calls.length, n);
+  be.tdUsed = []; fail = { code: 429, message: 'You have run out of API credits for the day.' };
+  await assert.rejects(be.stockQuote(be.market(id), true), /used up/);
+  fail = { code: 401, message: 'bad' }; await assert.rejects(be.setStockKey('k'), /not accepted/);
+  be.close(); two.close();
+  console.log('ok   stocks and coins: session clock, search, key, orders open and closed, saved list, request budget');
+}
 // ---------- saved account: survives a restart, and damaged data is refused whole ----------
 {
   const opts = { autoTick: false, minutes: 60 }, one = new OT.LocalBackend(opts);
@@ -371,4 +446,4 @@ await be.replayAction({ symbol: 1, action: 'stop' });
   delete globalThis.fetch;
   console.log('ok   remote backend: request header, token and close parameters');
 }
-console.log(`\n${passed + 5} tests passed`);
+console.log(`\n${passed + 6} tests passed`);

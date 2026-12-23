@@ -127,6 +127,30 @@ main{display:grid;grid-template-columns:44px minmax(0,1fr) 300px;min-height:0}
 .watch .r{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer;align-items:center}
 .watch .r:hover,.watch .r.on{background:var(--hover)}
 .watch b{color:var(--strong)}
+.nm{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.watch .r>div,.find .r>div{min-width:0}
+.wtop{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.srch{flex:1;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);text-align:left}
+.srch svg,.find .top svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.watch.edit .r{grid-template-columns:auto 1fr auto auto}.watch .rm{display:none}.rm i{font-style:normal}.watch.edit .rm{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--down-fill);color:#fff;font-size:16px;line-height:1}
+dialog{margin:auto;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 24px 60px #0007;padding:0}
+dialog::backdrop{background:#0007}
+.find{width:min(560px,calc(100vw - 32px));height:min(560px,calc(100dvh - 64px));overflow:hidden}
+.find[open]{display:flex;flex-direction:column}
+.find .top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.find input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:16px;padding:6px 0}
+.link{color:var(--accent);font-weight:600;padding:6px 4px}
+.find .list{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.find h3{font-size:12px;font-weight:600;color:var(--muted);padding:14px 16px 6px}
+.find .r{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 16px;text-align:left;font-size:14px}
+.find .r:hover,.find .r.on{background:var(--hover)}.find .r b{color:var(--strong)}.find .r .muted{font-size:12px}
+.find .note{padding:12px 16px;color:var(--muted);font-size:13px}
+.keydlg{width:min(420px,calc(100vw - 32px));padding:22px;font-size:14px;line-height:1.5}
+.keydlg h2{font-size:18px;letter-spacing:-.01em;margin-bottom:8px;color:var(--strong)}
+.keydlg p,.keydlg ol{margin-bottom:12px}.keydlg ol{padding-left:20px}.keydlg a{color:var(--blue)}
+.keydlg input{width:100%;font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);margin-bottom:8px}
+.keydlg .err{color:var(--down);min-height:21px;margin:0 0 8px}
+.keydlg .btns{display:flex;justify-content:flex-end;gap:8px}.keydlg .btns button{min-height:40px;padding:0 16px;border-radius:9px;font-weight:600}
+.keydlg .go{background:var(--up-fill);color:#04140d}.keydlg .go:disabled{opacity:.5}
 /* bottom */
 footer{background:var(--panel);border-top:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
 .ftop{display:flex;align-items:center;border-bottom:1px solid var(--border);flex:none;overflow-x:auto;scrollbar-width:none}
@@ -225,12 +249,16 @@ body.sim .simbar{display:flex}
   .submit{min-height:50px;font-size:17px;border-radius:12px}
   .dom{font-size:14px;padding:8px 16px}.dom .hdr{font-size:12px}
   .watch .r{padding:12px 16px;min-height:60px;font-size:16px}.watch .muted{font-size:13px}.watch .pill{font-size:13px;padding:4px 8px}
+  .find{width:100%;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  .find .r{min-height:56px;font-size:16px}.find .r .muted{font-size:13px}.find h3{font-size:13px}.link{min-height:44px;padding:0 6px;font-size:16px}
+  .wtop{padding:8px 16px}.srch{min-height:44px;font-size:16px;border-radius:10px}.srch svg{width:18px;height:18px}
+  .watch.edit .rm{width:44px;height:44px;margin:-6px 0;background:none;color:var(--down)}.watch.edit .rm::before{content:"";grid-area:1/1;width:24px;height:24px;border-radius:50%;background:var(--down-fill)}.watch.edit .rm i{grid-area:1/1;color:#fff}
   footer{flex:1;max-height:none;border:0}
   .ftop{flex-direction:column;align-items:stretch;overflow:visible}
   .ftop .tabs{overflow-x:auto;scrollbar-width:none}.ftop .tabs button{flex:1 0 auto;padding:9px 10px}
   .acct{order:-1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0;padding:12px 16px;font-size:14px}
   .acct span b{display:block;font-size:12px;margin:0}
-  .acct .act{grid-column:1/3;justify-self:start}.acct .credit{display:flex;justify-self:end;grid-column:3;font-size:0}
+  .acct .act{justify-self:start}.acct .credit{display:flex;justify-self:end;grid-column:3;font-size:0}
   .act{min-height:40px;padding:6px 14px;border-radius:8px;font-size:14px}
   .empty{padding:40px 24px;font-size:15px}
   .tbl,.tbl tbody{display:block;font-size:14px}.tbl tr:first-child{display:none}
@@ -329,7 +357,7 @@ body.sim .simbar{display:flex}
       </div>
     </div>
     <div class="pane" id="domPane"><div class="dom" id="dom"></div></div>
-    <div class="pane watch" id="watch"></div>
+    <div class="pane watch" id="watch"><div class="wtop" id="wtop"><button class="srch" id="findBtn"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>Search stocks and crypto</button><button class="link" id="editBtn">Edit</button></div><div id="watchList"></div></div>
   </aside>
 </main>
 <footer>
@@ -345,6 +373,21 @@ body.sim .simbar{display:flex}
   </div>
   <div class="pane on" id="bPos"></div><div class="pane" id="bOrd"></div><div class="pane" id="bHist"></div><div class="pane" id="bFills"></div><div class="pane" id="bAlerts"></div>
 </footer>
+<dialog class="find" id="find" aria-label="Search stocks and crypto">
+  <div class="top"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="findQ" type="text" placeholder="Apple, TSLA, Bitcoin" aria-label="Search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" /><button class="link" id="findX">Cancel</button></div>
+  <div class="list" id="findList" aria-live="polite"></div>
+</dialog>
+<dialog class="keydlg" id="keyDlg" aria-labelledby="keyT">
+  <form id="keyForm">
+    <h2 id="keyT">Turn On Stock Prices</h2>
+    <p>Stock prices come from Twelve Data. You need your own free key, once per device.</p>
+    <ol><li><a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">Sign up for the free Basic plan</a></li><li>Copy the API key from your dashboard</li><li>Paste it here</li></ol>
+    <input id="keyIn" type="password" placeholder="API key" aria-label="Twelve Data API key" autocomplete="off" spellcheck="false" />
+    <p class="muted">Saved on this device and sent only to Twelve Data. Prices update about once a minute.</p>
+    <p class="err" id="keyErr" role="alert"></p>
+    <div class="btns"><button type="button" id="keyRm" class="link" style="margin-right:auto;color:var(--down)">Remove Key</button><button type="button" id="keyX">Cancel</button><button class="go" id="keyGo">Save Key</button></div>
+  </form>
+</dialog>
 <nav class="tabbar" id="tabbar" aria-label="Sections">
   <button data-v="chart" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v3m0 8v4M17 5v4m0 7v3"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="7" rx="1"/></svg>Chart</button>
   <button data-v="markets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Markets</button>
@@ -389,8 +432,10 @@ const kindLabel = (o) => o.kind.replace('_', ' ') + (o.triggered ? ' (triggered)
 const sgn = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 const tFmt = (t, tf) => {
   const d = new Date(t * 1000), p = (n) => String(n).padStart(2, '0');
+  // Daily and weekly bars are stamped with a UTC date; local time would show the day before in the Americas.
+  if (tf === '1d' || tf === '1w') return d.toISOString().slice(0, 10);
   const date = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  return tf === '1d' || tf === '1w' ? date : `${date} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${date} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 function toast(title, body, cls = '') {
   const el = document.createElement('div');
@@ -405,8 +450,10 @@ function toast(title, body, cls = '') {
 if ('serviceWorker' in navigator && window.isSecureContext && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ---------- backend ----------
-S.be = await OT.connect();
+S.be = await OT.connect({ instruments: store.get('instruments', []), stockKey: store.get('stockKey', '') });
 const live = S.be.source === 'binance';
+const LIVE_TITLE = "Real prices, candles and order book from Binance's free public market data. Trading is paper only.";
+function setMode(text, short, on, title) { const el = $('mode'); el.textContent = text; el.dataset.short = short; el.classList.toggle('live', on); if (title) el.title = title; }
 $('mode').textContent = S.be.kind === 'server' ? (S.be.server === 'dev' ? 'LIVE · DEV SERVER' : 'LIVE · NATIVE SERVER') : live ? 'LIVE · BINANCE DATA' : 'DEMO · SIMULATED DATA';
 $('mode').dataset.short = S.be.kind === 'server' || live ? 'LIVE' : 'SIMULATED';
 $('mode').classList.toggle('live', S.be.kind === 'server' || live);
@@ -414,23 +461,30 @@ document.body.classList.toggle('sim', S.be.kind !== 'server' && !live && !/[?&]d
 // Real-price sessions keep the paper account and alerts on this device. Simulated ones never
 // read or write them: made-up prices could trigger stops or liquidate the saved account.
 if (live) {
+  // Written before the account, which refers to instruments by id.
+  let lastList = '';
+  S.saveList = () => { const l = S.be.exportInstruments(), k = JSON.stringify(l.map((i) => (i.type === 'stock' ? i : { ...i, last: 0 }))); if (k !== lastList) { lastList = k; store.set('instruments', l); } };
+  S.saveList();
   const saved = store.get('account', null);
   if (saved && !S.be.importState(saved)) store.set('account.unreadable', saved);
   // Marks and P&L change with every price, so they alone do not cause a write.
   const print = () => JSON.stringify(S.be.exportState(), (k, v) => (k === 'mark' || k === 'pnl' ? undefined : v));
   let last = print();
-  const save = () => { const now = print(); if (now !== last) { last = now; store.set('account', S.be.exportState()); } };
+  const save = () => { S.saveList(); const now = print(); if (now !== last) { last = now; store.set('account', S.be.exportState()); } };
   setInterval(save, 1000);
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else S.be.checkFeed(Date.now()); });
   // Another tab changed the account: follow it instead of overwriting it.
-  addEventListener('storage', (e) => { if (e.key === 'opentick.account' && S.be.importState(store.get('account', null))) { last = print(); loadAccount(); loadAlerts(); } });
+  addEventListener('storage', (e) => {
+    if (e.key === 'opentick.instruments') { S.be.syncInstruments(store.get('instruments', [])); S.be.instruments().then((l) => { S.instruments = l; renderWatch(); }); }
+    if (e.key === 'opentick.stockKey') S.be.tdKey = store.get('stockKey', ''); if (e.key === 'opentick.account' && S.be.importState(store.get('account', null))) { last = print(); loadAccount(); loadAlerts(); } });
 }
 $('mode').title = S.be.kind === 'server' ? 'Connected to the OpenTick binary'
   : live ? "Real prices, candles and order book from Binance's free public market data. Trading is paper only."
   : 'Binance could not be reached, so this tab is showing simulated prices. Trading is paper only.';
 S.instruments = await S.be.instruments();
-if (!S.instruments.some((i) => i.id === S.symbol)) S.symbol = S.instruments[0].id;
+const shown = () => S.instruments.filter((i) => i.watched !== false);
+if (!shown().some((i) => i.id === S.symbol)) S.symbol = (shown()[0] || S.instruments[0]).id;
 for (const i of S.instruments) S.quotes[i.id] = { last: i.last, bid: i.bid, ask: i.ask, change24h: i.change24h };
 
 // ---------- header ----------
@@ -441,7 +495,7 @@ function syncHeader() {
   $('symName').textContent = inst().symbol; $('tkSym').textContent = inst().symbol;
 }
 function renderSymMenu() {
-  $('symMenu').innerHTML = S.instruments.map((i) => { const q = S.quotes[i.id] || {};
+  $('symMenu').innerHTML = (live ? '<div class="row" data-find="1"><b>Search stocks and crypto…</b></div>' : '') + shown().map((i) => { const q = S.quotes[i.id] || {};
     return `<div class="row" data-id="${i.id}"><b>${esc(i.symbol)}</b><span class="mono">${fp(q.last, decimals(i.tick))}</span><span class="mono ${sgn(q.change24h)}">${(q.change24h || 0).toFixed(2)}%</span></div>`; }).join('');
 }
 // Menus are fixed to the window, because the scrolling header would clip them.
@@ -450,7 +504,7 @@ function placeMenu(menu, btn) {
   menu.style.top = `${r.bottom + 4}px`; menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
 }
 $('symBtn').onclick = (e) => { e.stopPropagation(); renderSymMenu(); $('symMenu').classList.toggle('open'); $('indMenu').classList.remove('open'); placeMenu($('symMenu'), $('symBtn')); };
-$('symMenu').onclick = (e) => { const r = e.target.closest('.row'); if (r) selectSymbol(+r.dataset.id); };
+$('symMenu').onclick = (e) => { const r = e.target.closest('.row'); if (!r) return; if (r.dataset.find) openFind(); else selectSymbol(+r.dataset.id); };
 $('indBtn').onclick = (e) => { e.stopPropagation(); renderIndMenu(); $('indMenu').classList.toggle('open'); $('symMenu').classList.remove('open'); placeMenu($('indMenu'), $('indBtn')); };
 $('indMenu').onclick = (e) => e.stopPropagation();
 addEventListener('resize', () => { $('symMenu').classList.remove('open'); $('indMenu').classList.remove('open'); });
@@ -466,11 +520,16 @@ function renderIndMenu() {
   });
 }
 function selectSymbol(id) {
-  S.symbol = id; store.set('symbol', id); S.view.offset = 0; S.selected = null; S.data = null;
+  S.symbol = id; store.set('symbol', id); S.view.offset = 0; S.selected = null; S.data = null; S.loadError = null; S.dom = null;
   $('symMenu').classList.remove('open'); syncHeader(); renderQuotes(); loadCandles(); loadDom(); loadReplay(); loadAlerts(); renderWatch(); renderTicket();
 }
 function renderQuotes() {
   const q = S.quotes[S.symbol] || {}, d = decimals(inst().tick);
+  if (live) {
+    if (inst().type === 'stock') setMode(q.closed ? 'STOCK · MARKET CLOSED' : 'STOCK · UPDATES EACH MINUTE', q.closed ? 'CLOSED' : '1 MIN', !q.closed, 'US stock prices from Twelve Data, refreshed about once a minute while the market is open. Trading is paper only.');
+    else if (S.feed === 'stale') setMode('LIVE · RECONNECTING…', 'RECONNECTING', false);
+    else setMode('LIVE · BINANCE DATA', 'LIVE', true, LIVE_TITLE);
+  }
   $('symLast').textContent = fp(q.last, d);
   $('symChg').textContent = `${q.change24h >= 0 ? '+' : ''}${(q.change24h || 0).toFixed(2)}%`;
   $('symChg').className = 'pill ' + (q.change24h >= 0 ? 'bid' : 'ask');
@@ -510,13 +569,18 @@ async function loadCandles() {
   try {
     const d = await S.be.candles({ symbol: S.symbol, tf: S.tf, limit: 1500, sma: I.sma.p, ema: I.ema.p, bb: I.bb.p, bbk: I.bb.k, rsi: I.rsi.p, atr: I.atr.p, stochk: I.stoch.p, stochd: I.stoch.d });
     if (my !== candleSeq) return;
-    S.data = d;
+    S.data = d; S.loadError = null;
     S.maps = {};
     for (const k of ['sma', 'ema', 'bbUpper', 'bbMiddle', 'bbLower', 'vwap', 'rsi', 'macd', 'macdSignal', 'macdHist', 'atr', 'stochK', 'stochD']) S.maps[k] = new Map((d[k] || []).map((p) => [p.t, p.v]));
     draw();
-  } catch (e) { toast('Could not load candles', e.message, 'err'); }
+  } catch (e) {
+    if (my !== candleSeq) return;
+    if (inst().type !== 'stock') { toast('Could not load candles', e.message, 'err'); return; }
+    // Stock requests retry on their own, so the reason stays on the chart instead of piling up as messages.
+    S.data = null; S.loadError = e; draw();
+  }
 }
-async function loadDom() { try { S.dom = await S.be.dom(S.symbol, 14); renderDom(); } catch (_) { /* next poll retries */ } }
+async function loadDom() { try { const id = S.symbol, d = await S.be.dom(id, 14); if (id === S.symbol) { S.dom = d; renderDom(); } } catch (_) { /* next poll retries */ } }
 async function loadAccount() { try { S.account = await S.be.account(); renderAccount(); draw(); } catch (_) { /* next poll retries */ } }
 async function loadAlerts() { try { S.alerts = await S.be.alertsList(0); renderAlerts(); } catch (_) { /* next poll retries */ } }
 async function loadReplay() { try { S.replay = await S.be.replay(S.symbol); renderReplay(); } catch (_) { /* next poll retries */ } }
@@ -562,7 +626,7 @@ function idxOfTime(t) {
   if (t > b[b.length - 1].t) return b.length - 1 + (t - b[b.length - 1].t) / tfSec();
   if (t < b[0].t) return (t - b[0].t) / tfSec();
   const i = OT.findBarIndex(b, t);
-  return i + (t - b[i].t) / tfSec();
+  return i + Math.min(0.999, (t - b[i].t) / tfSec()); // stocks have gaps between sessions
 }
 let yScale = { hi: 1, lo: 0, top: 0, h: 1 };
 const yOf = (p) => yScale.top + 8 + ((yScale.hi - p) / (yScale.hi - yScale.lo)) * (yScale.h - 16);
@@ -587,7 +651,11 @@ function axisTag(y, text, bg, fg = '#fff') {
 function paint() {
   const b = bars();
   ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
-  if (!b.length) { ctx.fillStyle = T.dim; ctx.font = '13px system-ui'; ctx.fillText('Loading…', 20, 30); return; }
+  if (!b.length) { ctx.fillStyle = T.dim; ctx.font = '13px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const err = S.loadError, wait = err && err.retryAt ? Math.max(1, Math.ceil((err.retryAt - Date.now()) / 1000)) : 0;
+    ctx.fillText(err ? err.message : 'Loading…', 20, 30, W - 40);
+    if (err) ctx.fillText(err.needKey ? 'Tap the chart to add your key.' : wait && wait < 120 ? `Trying again in ${wait} s.` : 'It will try again on its own.', 20, 52, W - 40);
+    return; }
   const mono = getComputedStyle(document.body).getPropertyValue('--mono');
   const [lo, hi] = visibleRange();
   const P = panes(), main = P[0];
@@ -843,6 +911,8 @@ function chartPoint(e) {
 }
 const pointers = new Map(); let drag = null, pinch = null;
 cv.addEventListener('pointerdown', (e) => {
+  if (S.loadError && S.loadError.needKey) { openKey(); return; }
+  if (!bars().length) return;
   cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), barW: S.view.barW }; drag = null; return; }
   const P = chartPoint(e); S.hover = { x: P.x, y: P.y };
@@ -1006,7 +1076,13 @@ $('tkKinds').onclick = (e) => { const k = e.target.dataset.k; if (k) { S.kind = 
   if (k !== 'MARKET' && !$('tkLimit').value) $('tkLimit').value = (q.last || 0).toFixed(d);
   if ((k === 'STOP' || k === 'STOP_LIMIT') && !$('tkStop').value) $('tkStop').value = (q.last || 0).toFixed(d); renderTicket(); } };
 const PRESETS = { 1: [0.01, 0.05, 0.1, 0.5, 1], 2: [0.1, 0.5, 1, 5, 10], 3: [1, 5, 10, 50, 100], 4: [100, 500, 1000, 5000, 10000] };
-function presets() { return PRESETS[S.symbol] || [0.01, 0.1, 1, 10, 100]; }
+function presets() {
+  if (PRESETS[S.symbol]) return PRESETS[S.symbol];
+  if (inst().type === 'stock') return [1, 5, 10, 50, 100];
+  const last = (S.quotes[S.symbol] || {}).last || inst().last; if (!(last > 0)) return [0.01, 0.1, 1, 10, 100];
+  const p = 10 ** Math.max(-2, Math.min(9, Math.round(Math.log10(1000 / last)))); // about $1,000 in the middle
+  return [p / 10, p / 2, p, p * 5, p * 10].map((x) => +x.toFixed(6));
+}
 $('tkPresets').onclick = (e) => { const v = e.target.dataset.v; if (v) { $('tkQty').value = v; renderTicket(); } };
 const qtyStep = () => presets()[0];
 $('tkMinus').onclick = () => { $('tkQty').value = +Math.max(qtyStep(), (+$('tkQty').value || 0) - qtyStep()).toFixed(6); renderTicket(); };
@@ -1042,7 +1118,9 @@ $('tkSubmit').onclick = async () => {
 
 // ---------- depth, watchlist ----------
 function renderDom() {
-  const d = S.dom; if (!d) return;
+  const d = S.dom;
+  if (inst().type === 'stock') { $('dom').innerHTML = '<div class="empty">Order book depth is available for crypto only.</div>'; return; }
+  if (!d || !d.bids.length || !d.asks.length) return;
   const dd = decimals(inst().tick), max = Math.max(d.bids[d.bids.length - 1].c, d.asks[d.asks.length - 1].c);
   const row = (l, cls, col) => `<div class="r ${cls}"><div class="bar" style="width:${(l.c / max) * 100}%;background:${col}"></div><span>${fp(l.p, dd)}</span><span>${l.s.toFixed(3)}</span><span>${l.c.toFixed(3)}</span></div>`;
   $('dom').innerHTML = `<div class="hdr"><span>Price</span><span>Size</span><span>Total</span></div>`
@@ -1051,10 +1129,127 @@ function renderDom() {
     + d.bids.map((l) => row(l, 'up', '#16c78418')).join('');
 }
 function renderWatch() {
-  $('watch').innerHTML = S.instruments.map((i) => { const q = S.quotes[i.id] || {};
-    return `<div class="r ${i.id === S.symbol ? 'on' : ''}" data-id="${i.id}"><div><b>${esc(i.symbol)}</b><div class="muted">${esc(i.base)}/${esc(i.quote)}</div></div><span class="mono">${fp(q.last, decimals(i.tick))}</span><span class="pill ${q.change24h >= 0 ? 'bid' : 'ask'}">${q.change24h >= 0 ? '+' : ''}${(q.change24h || 0).toFixed(2)}%</span></div>`; }).join('');
+  $('watchList').innerHTML = shown().map((i) => { const q = S.quotes[i.id] || {};
+    return `<div class="r ${i.id === S.symbol ? 'on' : ''}" data-id="${i.id}"><button class="rm" aria-label="Remove ${esc(i.symbol)}"><i>−</i></button><div><b>${esc(i.symbol)}</b><div class="nm">${esc(i.name || `${i.base}/${i.quote}`)}</div></div><span class="mono">${fp(q.last, decimals(i.tick))}</span><span class="pill ${q.change24h >= 0 ? 'bid' : 'ask'}">${q.change24h >= 0 ? '+' : ''}${(q.change24h || 0).toFixed(2)}%</span></div>`; }).join('');
 }
-$('watch').onclick = (e) => { const r = e.target.closest('.r'); if (r) { selectSymbol(+r.dataset.id); if (document.body.dataset.view === 'markets') setView('chart'); } };
+$('wtop').style.display = live ? '' : 'none';
+$('findBtn').onclick = () => openFind();
+$('editBtn').onclick = () => { const on = $('watch').classList.toggle('edit'); $('editBtn').textContent = on ? 'Done' : 'Edit'; };
+$('watchList').onclick = async (e) => { const r = e.target.closest('.r');
+  if (r && e.target.closest('.rm')) {
+    try { S.be.unwatch(+r.dataset.id); } catch (err) { toast('Not removed', err.message, 'err'); return; }
+    S.saveList(); S.instruments = await S.be.instruments();
+    if (+r.dataset.id === S.symbol) selectSymbol(shown()[0].id); else renderWatch();
+    return;
+  }
+  if ($('watch').classList.contains('edit')) return;
+  if (r) { selectSymbol(+r.dataset.id); if (document.body.dataset.view === 'markets') setView('chart'); } };
+
+// ---------- search ----------
+// Large companies and funds, matched here too: the provider cuts long result lists short, so "micro" would miss Microsoft.
+const BIG = `AAPL|Apple Inc.|Q
+MSFT|Microsoft Corporation|Q
+NVDA|NVIDIA Corporation|Q
+AMZN|Amazon.com, Inc.|Q
+TSLA|Tesla, Inc.|Q
+SPY|SPDR S&P 500 ETF|A
+QQQ|Invesco QQQ Trust|M
+GOOGL|Alphabet Inc. (Google)|Q
+META|Meta Platforms, Inc. (Facebook)|Q
+AVGO|Broadcom Inc.|Q
+AMD|Advanced Micro Devices, Inc.|Q
+NFLX|Netflix, Inc.|Q
+COST|Costco Wholesale Corporation|Q
+INTC|Intel Corporation|Q
+MU|Micron Technology, Inc.|Q
+PLTR|Palantir Technologies Inc.|Q
+JPM|JPMorgan Chase & Co.|N
+BAC|Bank of America Corporation|N
+V|Visa Inc.|N
+MA|Mastercard Incorporated|N
+DIS|The Walt Disney Company|N
+KO|The Coca-Cola Company|N
+MCD|McDonald's Corporation|N
+NKE|NIKE, Inc.|N
+LLY|Eli Lilly and Company|N
+JNJ|Johnson & Johnson|N
+UBER|Uber Technologies, Inc.|N
+VOO|Vanguard S&P 500 ETF|A
+VTI|Vanguard Total Stock Market ETF|A
+DIA|SPDR Dow Jones Industrial Average ETF|A
+IWM|iShares Russell 2000 ETF|A`.split('\n').map((l) => { const [symbol, name, x] = l.split('|');
+  return { symbol, name, exchange: x === 'Q' || x === 'M' ? 'NASDAQ' : 'NYSE', mic: { Q: 'XNGS', M: 'XNMS', N: 'XNYS', A: 'ARCX' }[x], base: symbol, quote: 'USD', type: 'stock', tick: 0.01 }; });
+const POPULAR = BIG.slice(0, 6);
+function bigMatches(q) { const Q = q.toLowerCase(); return BIG.filter((x) => x.symbol.toLowerCase() === Q || (Q.length > 1 && x.name.toLowerCase().split(/[^a-z0-9]+/).some((_, k, w) => w.slice(k).join(' ').startsWith(Q)))).slice(0, 5); }
+let found = [], findSeq = 0, findTimer = 0, findAt = 0, adding = false;
+function openFind() { if (!live) return; $('findQ').value = ''; $('find').showModal(); showFound([['Popular stocks', POPULAR]]); $('findQ').focus(); }
+function showFound(groups, note = '') {
+  found = groups.flatMap((g) => g[1]); findAt = 0; let n = 0;
+  $('findList').innerHTML = groups.filter((g) => g[1].length).map(([title, list]) => `<h3>${title}</h3>` + list.map((x) => `<button class="r ${n === 0 ? 'on' : ''}" data-n="${n++}"><div><b>${esc(x.symbol)}</b><div class="nm">${esc(x.name || `${x.base}/${x.quote}`)}</div></div><span class="muted">${esc(x.exchange)}</span></button>`).join('')).join('')
+    + (note ? `<div class="note">${esc(note)}</div>` : '');
+}
+$('findQ').oninput = () => {
+  clearTimeout(findTimer); const my = ++findSeq, q = $('findQ').value.trim();
+  if (!q) { showFound([['Popular stocks', POPULAR]]); return; }
+  findTimer = setTimeout(async () => {
+    const [st, co] = await Promise.allSettled([S.be.searchStocks(q), S.be.searchCoins(q)]);
+    if (my !== findSeq) return;
+    const more = st.value || [], exact = more.filter((x) => x.symbol === q.toUpperCase()), big = bigMatches(q);
+    const stocks = [...exact, ...big, ...more].filter((x, k, l) => l.findIndex((y) => y.symbol === x.symbol) === k).slice(0, 14), coins = co.value || [], down = st.status === 'rejected' ? 'Stock search could not be reached.' : co.status === 'rejected' ? 'Crypto search could not be reached.' : '';
+    const Q = q.toUpperCase(), groups = [['Stocks and ETFs', stocks], ['Crypto', coins]];
+    // An exact coin match goes first, unless a stock has that exact ticker too.
+    if (coins[0] && (coins[0].base === Q || coins[0].name.toUpperCase() === Q) && !(stocks[0] && stocks[0].symbol === Q && !coins[0].name)) groups.reverse();
+    showFound(groups, down || (stocks.length + coins.length ? '' : `No US stock or coin matches “${q}”.`));
+  }, 250);
+};
+$('findQ').onkeydown = (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); if (found[findAt]) pickFound(found[findAt]); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault(); const rows = $('findList').querySelectorAll('.r'); if (!rows.length) return;
+  rows[findAt].classList.remove('on'); findAt = (findAt + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length;
+  rows[findAt].classList.add('on'); rows[findAt].scrollIntoView({ block: 'nearest' });
+};
+$('findX').onclick = () => $('find').close();
+$('find').onclick = (e) => { if (e.target === $('find')) $('find').close(); };
+$('findList').onclick = (e) => { const b = e.target.closest('.r'); if (b) pickFound(found[+b.dataset.n]); };
+async function pickFound(x) {
+  if (adding) return;
+  if (x.type === 'stock' && !S.be.tdKey) { openKey(() => pickFound(x)); return; }
+  adding = true; findSeq++;
+  $('findList').innerHTML = `<div class="note">Loading ${esc(x.symbol)}…</div>`;
+  try {
+    const id = await S.be.addInstrument(x);
+    S.saveList(); S.instruments = await S.be.instruments();
+    for (const i of S.instruments) if (!S.quotes[i.id]) S.quotes[i.id] = { last: i.last, bid: i.bid, ask: i.ask, change24h: i.change24h };
+    $('find').close(); selectSymbol(id); setView('chart');
+  } catch (err) {
+    showFound([['', [x]]], `${err.message}.`.replace('..', '.'));
+    if (err.needKey) openKey(() => pickFound(x), err.message);
+  } finally { adding = false; }
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.target.matches('input,textarea'))) { if (document.querySelector('dialog[open]')) return; e.preventDefault(); openFind(); }
+});
+let afterKey = null;
+function openKey(then = null, message = '') {
+  afterKey = then; $('keyIn').value = ''; $('keyErr').textContent = message; $('keyRm').style.display = S.be.tdKey ? '' : 'none';
+  if (!$('keyDlg').open) $('keyDlg').showModal(); $('keyIn').focus();
+}
+$('keyX').onclick = () => $('keyDlg').close();
+$('keyRm').onclick = () => { S.be.setStockKey(''); store.set('stockKey', ''); $('keyDlg').close(); toast('Stock key removed'); };
+$('keyForm').onsubmit = async (e) => {
+  e.preventDefault(); const key = $('keyIn').value.trim(); if (!key) { $('keyErr').textContent = 'Paste your key first.'; return; }
+  $('keyGo').disabled = true; $('keyErr').textContent = '';
+  try {
+    await S.be.setStockKey(key); store.set('stockKey', S.be.tdKey); $('keyDlg').close();
+    S.loadError = null; loadCandles(); const then = afterKey; afterKey = null; if (then) then();
+  } catch (err) { $('keyErr').textContent = `${err.message}. Check it and try again.`; }
+  finally { $('keyGo').disabled = false; }
+};
+if (live) {
+  const b = document.createElement('button'); b.className = 'act'; b.id = 'keyBtn'; b.textContent = 'Stock Key'; b.onclick = () => openKey();
+  $('resetAcct').before(b);
+}
 
 // ---------- account panels ----------
 $('botTabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sideTabs('botTabs', b.dataset.p); for (const id of ['bPos', 'bOrd', 'bHist', 'bFills', 'bAlerts']) $(id).classList.toggle('on', id === b.dataset.p); };
@@ -1120,18 +1315,13 @@ document.querySelector('footer').addEventListener('click', async (e) => {
 
 // ---------- live stream ----------
 S.be.subscribe((p) => {
-  if (p.feed && live) {
-    // The Binance stream went quiet: prices are frozen until it reconnects.
-    $('mode').textContent = p.feed === 'stale' ? 'LIVE · RECONNECTING…' : 'LIVE · BINANCE DATA';
-    $('mode').dataset.short = p.feed === 'stale' ? 'RECONNECTING' : 'LIVE';
-    $('mode').classList.toggle('live', p.feed !== 'stale');
-  }
+  if (p.feed) S.feed = p.feed; // 'stale': the Binance stream went quiet, prices are frozen until it reconnects
   for (const q of p.quotes) S.quotes[q.id] = q;
   const mine = p.quotes.find((q) => q.id === S.symbol);
   if (mine && mine.replay !== S.replay.state) loadReplay();
   // move the live candle at once; the next candle reload brings indicators up to date
   const b = bars();
-  if (mine && b.length && S.replay.state === 'off') {
+  if (mine && b.length && S.replay.state === 'off' && inst().type !== 'stock') {
     const t = Math.floor(p.t / 1000 / tfSec()) * tfSec(), last = b[b.length - 1];
     if (last.t === t) { last.c = mine.last; if (mine.last > last.h) last.h = mine.last; if (mine.last < last.l) last.l = mine.last; }
   }

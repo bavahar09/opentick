@@ -236,7 +236,7 @@
       return { balance: this.balance, equity, marginUsed: margin, freeMargin: Math.max(0, equity - margin),
                realizedPnl: this.realized, unrealizedPnl: unreal, fees: this.fees };
     }
-    placeOrder(sym, side, kind, qty, limit, stop, sl, tp, now) {
+    placeOrder(sym, side, kind, qty, limit, stop, sl, tp, now, rest = false) {
       if (!(qty > 0)) throw new EngineError(ERR.InvalidQuantity);
       if (this.positions.length >= MAX_POSITIONS) throw new EngineError(ERR.TooManyPositions);
       const last = this.lastPrice(sym);
@@ -251,8 +251,9 @@
       if (req + feeMicro(notional(ref, qty)) > this.snapshot().freeMargin) throw new EngineError(ERR.InsufficientMargin);
       // Stop and Stop-Limit orders whose stop the market has already reached.
       const stopHit = (kind === 'STOP' || kind === 'STOP_LIMIT') && stopReached(side, stop, last);
-      const fillsNow = kind === 'MARKET' || (kind === 'LIMIT' && limitReached(side, limit, last))
-        || (kind === 'STOP' && stopHit) || (kind === 'STOP_LIMIT' && stopHit && limitReached(side, limit, last));
+      // `rest` keeps the order pending whatever the price: the market is closed, so nothing can fill now.
+      const fillsNow = !rest && (kind === 'MARKET' || (kind === 'LIMIT' && limitReached(side, limit, last))
+        || (kind === 'STOP' && stopHit) || (kind === 'STOP_LIMIT' && stopHit && limitReached(side, limit, last)));
       if (!fillsNow && this.orders.length >= MAX_PENDING_ORDERS) throw new EngineError(ERR.TooManyOrders);
       // A Stop-Limit keeps its kind; `triggered` says its stop has been hit.
       const order = { id: this.allocId(), symbolId: sym, side, kind, status: 'PENDING', triggered: kind === 'STOP_LIMIT' && stopHit,
@@ -587,7 +588,7 @@
       const [price, stop, sl, tp] = ['price', 'stop', 'sl', 'tp'].map((k) => toMicro(amount(k, q[k])));
       const tick = toMicro(m.inst.tick);
       if (![price, stop, sl, tp].every((p) => onTick(p, tick))) throw new EngineError(tickError(m.inst.tick));
-      const o = this.engine.placeOrder(q.symbol, side, kind, qty, price, stop, sl, tp, Date.now());
+      const o = this.engine.placeOrder(q.symbol, side, kind, qty, price, stop, sl, tp, Date.now(), q.rest === true);
       return { ok: true, orderId: o.id, filled: o.status === 'FILLED' };
     }
     async cancelOrder(id) { this.engine.cancelOrder(id); return { ok: true }; }
@@ -743,7 +744,7 @@
       const s = this.engine.snapshot();
       const payload = {
         t: tMs,
-        quotes: this.markets.map((m) => ({ id: m.inst.id, last: m.last, ...this.quote(m), change24h: this.change24h(m), replay: m.replay.state })),
+        quotes: this.markets.map((m) => ({ id: m.inst.id, last: m.last, ...this.quote(m), change24h: this.change24h(m), replay: m.replay.state, ...(m.stock && { closed: !this.stockOpen() }) })),
         account: { balance: fromMicro(s.balance), equity: fromMicro(s.equity), marginUsed: fromMicro(s.marginUsed), freeMargin: fromMicro(s.freeMargin),
                    unrealizedPnl: fromMicro(s.unrealizedPnl), realizedPnl: fromMicro(s.realizedPnl), fees: fromMicro(s.fees) },
         events: newEvents,
@@ -770,6 +771,32 @@
   // With no message for this long the stream counts as stale: prices stop moving the
   // account and alerts, and the socket is reopened.
   const STALE_MS = 15000;
+
+  // US stocks and ETFs come from Twelve Data with the user's own free key. The free plan allows
+  // 8 requests a minute and 800 a day, so prices are polled about once a minute, only while the
+  // US market is open and the page is visible: the chart on screen, plus one other stock in turn.
+  const TD_REST = 'https://api.twelvedata.com';
+  const TD_PER_MINUTE = 8;
+  const TD_INTERVALS = { '1m': '1min', '5m': '5min', '15m': '15min', '30m': '30min', '1h': '1h', '4h': '4h', '1d': '1day', '1w': '1week' };
+  const TD_TYPES = ['Common Stock', 'ETF', 'American Depositary Receipt', 'Depositary Receipt', 'REIT', 'Preferred Stock', 'Limited Partnership'];
+  const STOCK_CLOSED_REFRESH_MS = 1800000;
+  const COIN_NAMES = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', XRP: 'XRP', BNB: 'BNB', DOGE: 'Dogecoin', ADA: 'Cardano', TRX: 'TRON', AVAX: 'Avalanche', LINK: 'Chainlink', DOT: 'Polkadot',
+    LTC: 'Litecoin', BCH: 'Bitcoin Cash', XLM: 'Stellar', SUI: 'Sui', HBAR: 'Hedera', TON: 'Toncoin', UNI: 'Uniswap', NEAR: 'NEAR Protocol', APT: 'Aptos', ICP: 'Internet Computer', ETC: 'Ethereum Classic',
+    AAVE: 'Aave', ATOM: 'Cosmos', FIL: 'Filecoin', ARB: 'Arbitrum', OP: 'Optimism', ALGO: 'Algorand', VET: 'VeChain', INJ: 'Injective', ZEC: 'Zcash', DASH: 'Dash', TAO: 'Bittensor', RENDER: 'Render', FET: 'Fetch.ai', POL: 'Polygon' };
+  const nyFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function nyTime(ms) {
+    const o = {}; for (const x of nyFormat.formatToParts(ms)) o[x.type] = x.value;
+    return { day: `${o.year}-${o.month}-${o.day}`, weekend: o.weekday === 'Sat' || o.weekday === 'Sun', minutes: +o.hour * 60 + +o.minute };
+  }
+  // Regular US session by the clock. Holidays and early closes come from the provider's quotes.
+  function usSession(ms) { const t = nyTime(ms); return !t.weekend && t.minutes >= 570 && t.minutes < 960; }
+  const tdTime = (x) => Date.parse(x.length > 10 ? x.replace(' ', 'T') + 'Z' : x + 'T00:00:00Z') / 1000;
+  const cleanInstrument = (x) => {
+    if (!x || !Number.isSafeInteger(x.id) || x.id < 1 || !/^[A-Z0-9.\-/]{1,20}$/.test(x.symbol || '') || !(x.tick >= 1e-6 && x.tick <= 1000)) return null;
+    const str = (v, n) => String(v || '').slice(0, n);
+    return { id: x.id, symbol: x.symbol, base: str(x.base, 20), quote: str(x.quote, 10), tick: x.tick, name: str(x.name, 80), type: x.type === 'stock' ? 'stock' : 'crypto',
+             exchange: str(x.exchange, 30), mic: str(x.mic, 8), watched: x.watched !== false, last: x.last > 0 ? +x.last : 0, prevClose: x.prevClose > 0 ? +x.prevClose : 0 };
+  };
 
   // Adds a tick to candles that may not start on epoch-aligned buckets (Binance weeks start on Monday).
   function ingestAligned(bars, step, tSec, price, vol) {
@@ -801,7 +828,184 @@
         m.inst = { ...m.inst, symbol: LIVE_PAIRS[id], quote: 'USDT', tick: LIVE_TICKS[id] };
         m.pair = LIVE_PAIRS[id];
         this.vol[id] = 0;
+        m.inst = { ...m.inst, name: COIN_NAMES[m.inst.base] || '', type: 'crypto', watched: true };
       }
+      this.tdKey = opts.stockKey || ''; this.tdUsed = []; this.closedDay = ''; this.activeId = 0; this.lastStockPoll = 0;
+      for (const x of opts.instruments || []) {
+        const i = cleanInstrument(x); if (!i) continue;
+        const have = this.markets.find((m) => m.inst.id === i.id);
+        if (have) have.inst.watched = i.watched; else this.addMarket(i);
+      }
+    }
+    addMarket(i) {
+      const { last, prevClose, ...inst } = i;
+      const m = { inst, minutes: [], dailyOld: [], last: last || undefined, replay: new Replay(0), replayTime: 0, prevClose, stock: inst.type === 'stock', quotedAt: 0 };
+      if (!m.stock) m.pair = inst.symbol;
+      this.vol[inst.id] = 0; this.markets.push(m);
+      if (last) { m.tickPrice = last; this.engine.setLastPrice(inst.id, toMicro(last)); }
+      return m;
+    }
+    // Every instrument ever added, watched or not: history and drawings refer to them by id.
+    exportInstruments() { return this.markets.map((m) => ({ ...m.inst, last: m.last || 0, prevClose: m.prevClose || 0 })); }
+    // Takes on instruments another tab added.
+    syncInstruments(list) {
+      let coins = false;
+      for (const x of Array.isArray(list) ? list : []) {
+        const i = cleanInstrument(x), have = i && this.markets.find((m) => m.inst.id === i.id); if (!i) continue;
+        if (have) have.inst.watched = i.watched; else coins = !this.addMarket(i).stock || coins;
+      }
+      if (coins) this.openStream();
+    }
+    // Adds a search result, or brings back one that was removed. Returns its id.
+    async addInstrument(def) {
+      let m = this.markets.find((x) => x.inst.symbol === def.symbol && x.inst.type === def.type);
+      if (!m && this.markets.length >= 100) throw new EngineError('The list is full (100 symbols)');
+      if (m && m.last) { m.inst.watched = true; return m.inst.id; }
+      const i = m ? m.inst : cleanInstrument({ ...def, id: Math.max(100, ...this.markets.map((x) => x.inst.id)) + 1 });
+      if (!i) throw new EngineError('This symbol cannot be added');
+      // The first price is fetched before anything is added, so a symbol that does not load leaves no trace.
+      const probe = m || { inst: { ...i }, stock: i.type === 'stock', pair: i.symbol };
+      if (probe.stock) { await this.stockQuote(probe, true); if (probe.last < 1) probe.inst.tick = 0.0001; }
+      else {
+        const d = await this.getJson(`/api/v3/ticker/24hr?symbol=${i.symbol}`);
+        probe.last = +d.lastPrice; probe.change = +d.priceChangePercent;
+        if (!(probe.last > 0)) throw new EngineError('No price for this symbol');
+      }
+      // The same symbol may have been added while the price was loading.
+      m = this.markets.find((x) => x.inst.symbol === i.symbol && x.inst.type === i.type) || this.addMarket({ ...probe.inst, id: Math.max(100, ...this.markets.map((x) => x.inst.id)) + 1, last: probe.last, prevClose: probe.prevClose });
+      Object.assign(m, { last: probe.last, tickPrice: probe.last, prevClose: probe.prevClose, quotedAt: probe.quotedAt || 0 });
+      m.inst.watched = true;
+      this.engine.setLastPrice(m.inst.id, toMicro(m.last));
+      if (!m.stock) { this.change[m.inst.id] = probe.change || 0; this.openStream(); }
+      return m.inst.id;
+    }
+    inUse(id) { return this.engine.positions.some((p) => p.symbolId === id) || this.engine.orders.some((o) => o.symbolId === id) || this.alerts.some((a) => a.symbolId === id); }
+    unwatch(id) {
+      if (this.inUse(id)) throw new EngineError('Close its positions, orders and alerts first');
+      if (this.markets.filter((m) => m.inst.watched).length < 2) throw new EngineError('Keep at least one symbol in the list');
+      this.market(id).inst.watched = false;
+    }
+    // ----- search -----
+    async coins() {
+      if (!this.coinList) {
+        const d = await this.getJson('/api/v3/exchangeInfo?permissions=SPOT&symbolStatus=TRADING&showPermissionSets=false', 15000);
+        this.coinList = d.symbols.filter((x) => x.quoteAsset === 'USDT' || x.quoteAsset === 'USDC').map((x) => ({
+          symbol: x.symbol, base: x.baseAsset, quote: x.quoteAsset, type: 'crypto', name: COIN_NAMES[x.baseAsset] || '', exchange: 'Binance',
+          tick: +(x.filters.find((f) => f.filterType === 'PRICE_FILTER') || {}).tickSize }))
+          // Paper-account prices are whole millionths of a dollar; coins quoted finer than that are left out.
+          .filter((x) => x.tick >= 1e-6);
+      }
+      return this.coinList;
+    }
+    async searchCoins(text) {
+      const q = text.trim().toUpperCase(); if (!q) return [];
+      const score = (x) => (x.base === q || x.symbol === q ? 0 : x.base.startsWith(q) ? 2 : x.name.toUpperCase().startsWith(q) ? 1 : x.symbol.includes(q) || x.name.toUpperCase().includes(q) ? 3 : 9) + (x.quote === 'USDT' ? 0 : 0.5);
+      return (await this.coins()).map((x) => [score(x), x]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].symbol.length - b[1].symbol.length).slice(0, 12).map((x) => x[1]);
+    }
+    async searchStocks(text) {
+      const q = text.trim(); if (!q) return [];
+      // Search needs no key and does not count against the user's plan.
+      const res = await this.fetchImpl(`${TD_REST}/symbol_search?symbol=${encodeURIComponent(q)}&outputsize=120`);
+      const d = await res.json(), seen = new Set();
+      if (!Array.isArray(d.data)) throw new EngineError('Stock search is not available right now');
+      return d.data.filter((x) => x.country === 'United States' && x.currency === 'USD' && TD_TYPES.includes(x.instrument_type) && x.mic_code !== 'IEXG' && !seen.has(x.symbol) && seen.add(x.symbol))
+        .slice(0, 12).map((x) => ({ symbol: x.symbol, base: x.symbol, quote: 'USD', type: 'stock', name: x.instrument_name, exchange: x.exchange, mic: x.mic_code, tick: 0.01 }));
+    }
+    // ----- stock prices -----
+    stockOpen(ms = Date.now()) { return usSession(ms) && this.closedDay !== nyTime(ms).day; }
+    async tdGet(path, params, background = false) {
+      if (!this.tdKey) { const e = new EngineError('Add your free stock data key to load stock prices'); e.needKey = true; throw e; }
+      const now = Date.now();
+      this.tdUsed = this.tdUsed.filter((t) => now - t < 61000);
+      if (this.tdUsed.length >= (background ? TD_PER_MINUTE - 3 : TD_PER_MINUTE)) {
+        const e = new EngineError(`The free stock plan allows ${TD_PER_MINUTE} requests a minute`); e.retryAt = this.tdUsed[0] + 61000; throw e;
+      }
+      this.tdUsed.push(now);
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+      let d;
+      try { d = await (await this.fetchImpl(`${TD_REST}${path}?${new URLSearchParams(params)}`, { signal: ctl.signal, headers: { Authorization: `apikey ${this.tdKey}` } })).json(); }
+      catch (_) { throw new EngineError('Stock prices could not be reached. Check your connection.'); }
+      finally { clearTimeout(timer); }
+      if (d && d.status === 'error') {
+        const daily = /day/i.test(d.message || '') && d.code === 429;
+        const e = new EngineError(d.code === 401 ? 'Your stock data key was not accepted' : daily ? "Today's free stock requests are used up. They reset at midnight UTC."
+          : d.code === 429 ? 'Too many stock requests this minute' : d.code === 403 ? 'Your stock data plan does not include this symbol' : 'No stock data for this symbol');
+        e.needKey = d.code === 401; e.retryAt = Date.now() + (daily ? 1800000 : 60000); throw e;
+      }
+      return d;
+    }
+    setStockPrice(m, price) {
+      if (!(price > 0)) return;
+      m.last = price;
+      // Only an open market moves the account: fills, stops and alerts wait for a real session.
+      if (this.stockOpen()) m.fresh = true;
+      else { m.tickPrice = price; this.engine.setLastPrice(m.inst.id, toMicro(price)); }
+    }
+    async stockQuote(m, force = false) {
+      if (!force && Date.now() - m.quotedAt < 15000) return;
+      const d = await this.tdGet('/quote', { symbol: m.inst.symbol, ...(m.inst.mic && { mic_code: m.inst.mic }) }, !force);
+      const price = +d.close, prev = +d.previous_close;
+      if (!(price > 0)) throw new EngineError('No price for this symbol');
+      // The clock says open but the exchange says closed: a holiday or an early close.
+      if (usSession(Date.now()) && typeof d.is_market_open === 'boolean') this.closedDay = d.is_market_open ? '' : nyTime(Date.now()).day;
+      m.quotedAt = Date.now(); m.prevClose = prev > 0 ? prev : 0;
+      this.setStockPrice(m, price);
+    }
+    // Candles for a stock: loaded once, then refreshed in the background.
+    ensureStock(m, tf) {
+      const key = `${m.inst.id}|${tf}`, have = this.cache.get(key), now = Date.now();
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      if (have && (hidden || now - have.at < (this.stockOpen() ? REFRESH_MS : STOCK_CLOSED_REFRESH_MS))) return Promise.resolve();
+      if (this.inflight.has(key)) return have ? Promise.resolve() : this.inflight.get(key);
+      const failed = m.failed && m.failed[tf];
+      if (failed && now < failed.until) return have ? Promise.resolve() : Promise.reject(failed.error);
+      const p = this.tdGet('/time_series', { symbol: m.inst.symbol, ...(m.inst.mic && { mic_code: m.inst.mic }), interval: TD_INTERVALS[tf], outputsize: KLINE_LIMIT, timezone: 'UTC', order: 'asc' })
+        .then((d) => {
+          const bars = (d.values || []).map((k) => ({ t: tdTime(k.datetime), o: +k.open, h: +k.high, l: +k.low, c: +k.close, v: +k.volume || 0 })).filter((b) => [b.t, b.o, b.h, b.l, b.c].every((v) => v > 0));
+          if (!bars.length) throw new EngineError('No stock data for this symbol');
+          this.cache.set(key, { bars, at: Date.now() }); m.failed = {};
+          this.setStockPrice(m, bars[bars.length - 1].c);
+        })
+        .catch((error) => { m.failed = { ...m.failed, [tf]: { error, until: error.needKey && !this.tdKey ? 0 : error.retryAt || Date.now() + 20000 } }; if (!have) throw error; })
+        .finally(() => this.inflight.delete(key));
+      this.inflight.set(key, p);
+      return have ? Promise.resolve() : p;
+    }
+    // Checks a key by using it once, then keeps it.
+    async setStockKey(key) {
+      const old = this.tdKey; this.tdKey = key.trim();
+      if (!this.tdKey) return;
+      try { await this.tdGet('/quote', { symbol: 'AAPL' }); } catch (e) { if (e.needKey) { this.tdKey = old; throw e; } }
+      for (const m of this.markets) m.failed = {};
+    }
+    // Once a minute, refreshes the quote that has waited longest; stocks with positions, orders or alerts wait a quarter as long.
+    pollStocks(now = Date.now()) {
+      if (!this.tdKey || (typeof document !== 'undefined' && document.hidden) || now - this.lastStockPoll < 60000) return;
+      const open = this.stockOpen(now);
+      const due = this.markets.filter((m) => m.stock && (m.inst.watched || this.inUse(m.inst.id)) && !(open && m.inst.id === this.activeId && m.prevClose) && now - m.quotedAt > (open ? 55000 : 3600000))
+        .map((m) => ({ m, age: (now - m.quotedAt) * (this.inUse(m.inst.id) ? 4 : 1) })).sort((a, b) => b.age - a.age)[0];
+      if (!due) return;
+      this.lastStockPoll = now;
+      this.stockQuote(due.m).catch(() => {});
+    }
+    // Stock orders use a price fetched for the order, and wait if the market is closed.
+    async placeOrder(q) {
+      const m = this.market(q.symbol);
+      if (!m.stock) return super.placeOrder(q);
+      await this.stockQuote(m, Date.now() - m.quotedAt > 15000);
+      const rest = !this.stockOpen();
+      if (rest && String(q.kind || 'MARKET').toUpperCase() === 'MARKET') throw new EngineError('The US market is closed. Use a limit or stop order, and it will wait for the open.');
+      this.engine.setLastPrice(m.inst.id, toMicro(m.last));
+      return super.placeOrder({ ...q, rest });
+    }
+    async closePosition(id, qty) {
+      const p = this.engine.positions.find((x) => x.id === id), m = p && this.market(p.symbolId);
+      if (m && m.stock) {
+        await this.stockQuote(m, Date.now() - m.quotedAt > 15000);
+        if (!this.stockOpen()) throw new EngineError('The US market is closed. Close this position after it opens.');
+        this.engine.setLastPrice(m.inst.id, toMicro(m.last));
+      }
+      return super.closePosition(id, qty);
     }
     static async create(opts = {}) {
       const be = new LiveBackend(opts);
@@ -819,23 +1023,32 @@
     }
     async start(timeoutMs) {
       // One-minute candles for every symbol; if this fails the caller falls back to simulated data.
-      await Promise.all(this.markets.map((m) => this.ensure(m, '1m', true, timeoutMs)));
-      for (const m of this.markets) {
+      const first = this.markets.filter((m) => LIVE_PAIRS[m.inst.id]);
+      await Promise.all(first.map((m) => this.ensure(m, '1m', true, timeoutMs)));
+      for (const m of first) {
         const bars = this.cache.get(`${m.inst.id}|1m`).bars;
         if (!bars.length) throw new Error('Binance returned no candles');
         m.last = bars[bars.length - 1].c; m.tickPrice = m.last;
         this.engine.setLastPrice(m.inst.id, toMicro(m.last));
       }
       try {
-        const syms = encodeURIComponent(JSON.stringify(this.markets.map((m) => m.pair)));
+        const syms = encodeURIComponent(JSON.stringify(first.map((m) => m.pair)));
         const [stats, books] = await Promise.all([this.getJson(`/api/v3/ticker/24hr?symbols=${syms}`), this.getJson(`/api/v3/ticker/bookTicker?symbols=${syms}`)]);
         for (const m of this.markets) {
           const st = stats.find((x) => x.symbol === m.pair); if (st) this.change[m.inst.id] = +st.priceChangePercent;
           const bk = books.find((x) => x.symbol === m.pair); if (bk) this.book[m.inst.id] = { bid: +bk.bidPrice, ask: +bk.askPrice };
         }
       } catch (_) { /* 24h change and best bid/ask arrive with the stream too */ }
+      // Added coins load one by one, so one that was delisted cannot hold up the rest.
+      await Promise.all(this.markets.filter((m) => !m.stock && !first.includes(m)).map(async (m) => {
+        try {
+          const d = await this.getJson(`/api/v3/ticker/24hr?symbol=${m.pair}`, timeoutMs);
+          if (+d.lastPrice > 0) { m.last = +d.lastPrice; m.tickPrice = m.last; this.change[m.inst.id] = +d.priceChangePercent; this.engine.setLastPrice(m.inst.id, toMicro(m.last)); }
+        } catch (_) { /* its last known price stays */ }
+      }));
       this.lastMsg = Date.now();
       this.openStream();
+      this.stockTimer = setInterval(() => this.pollStocks(), 5000);
       this.timer = setInterval(() => this.tick(Date.now()), 500);
       this.watchdog = setInterval(() => this.checkFeed(Date.now()), 5000);
     }
@@ -851,10 +1064,11 @@
       clearTimeout(this.reconnect);
       this.openStream();
     }
-    feedOk() { return !this.stale; }
+    feedOk(m) { return m && m.stock ? m.fresh === true : !this.stale; }
     feedStatus() { return this.stale ? 'stale' : 'live'; }
     // Fetches (or refreshes after a minute) Binance candles for one symbol and timeframe.
     ensure(m, tf, force = false, timeoutMs = 8000) {
+      if (m.stock) return this.ensureStock(m, tf);
       const key = `${m.inst.id}|${tf}`, have = this.cache.get(key);
       if (have && !force && Date.now() - have.at < REFRESH_MS) return Promise.resolve();
       if (this.inflight.has(key)) return have && !force ? Promise.resolve() : this.inflight.get(key);
@@ -874,16 +1088,18 @@
       return (cutoff == null ? bars : bars.filter((b) => b.t <= cutoff)).map((b) => ({ ...b }));
     }
     quote(m) { return this.book[m.inst.id] || { bid: m.last, ask: m.last }; }
-    change24h(m) { return this.change[m.inst.id] || 0; }
+    change24h(m) { return m.stock ? (m.prevClose && m.last ? ((m.last - m.prevClose) / m.prevClose) * 100 : 0) : this.change[m.inst.id] || 0; }
     async candles(q) {
       const m = this.market(q.symbol);
       const tf = TF_SECS[q.tf] ? q.tf : '1m';
+      this.activeId = m.inst.id;
       await this.ensure(m, tf);
       if (m.replay.state !== 'off') await this.ensure(m, m.replay.tf);
       return super.candles({ ...q, tf, limit: Math.min(q.limit || 500, KLINE_LIMIT) });
     }
     async dom(sym, levels = 12) {
       const m = this.market(sym), want = Math.min(50, Math.max(1, levels));
+      if (m.stock) return null; // free stock data has no order book
       const limit = [5, 10, 20, 50].find((x) => x >= want) || 50;
       try {
         const d = await this.getJson(`/api/v3/depth?symbol=${m.pair}&limit=${limit}`);
@@ -901,7 +1117,10 @@
     }
     openStream() {
       if (!this.WS || this.closed) return;
-      const streams = this.markets.map((m) => { const s = m.pair.toLowerCase(); return `${s}@aggTrade/${s}@bookTicker/${s}@miniTicker`; }).join('/');
+      // Replaces a running stream when a coin is added.
+      const old = this.ws; this.ws = null; clearTimeout(this.reconnect);
+      if (old) { old.onclose = null; try { old.close(); } catch (_) { /* closing anyway */ } }
+      const streams = this.markets.filter((m) => !m.stock && (m.inst.watched || this.inUse(m.inst.id))).map((m) => { const s = m.pair.toLowerCase(); return `${s}@aggTrade/${s}@bookTicker/${s}@miniTicker`; }).join('/');
       const ws = new this.WS(BINANCE_WS + streams);
       this.ws = ws;
       this.openedAt = Date.now();
@@ -910,12 +1129,12 @@
         if (this.ws !== ws) return;
         let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
         const d = msg && msg.data; if (!d || !d.s) return;
-        const m = this.markets.find((x) => x.pair === d.s); if (!m) return;
+        const m = this.markets.find((x) => !x.stock && x.pair === d.s); if (!m) return;
         this.lastMsg = Date.now();
         if (this.stale) {
           // Back after a gap: refetch candles on the next request so the missing bars fill in.
           this.stale = false;
-          for (const c of this.cache.values()) c.at = 0;
+          for (const [k, c] of this.cache) if (!this.market(+k.split('|')[0]).stock) c.at = 0;
         }
         const id = m.inst.id;
         if (d.e === 'aggTrade') {
@@ -940,11 +1159,13 @@
       ws.onerror = () => { try { ws.close(); } catch (_) { /* closing anyway */ } };
     }
     nextPrice(m) {
+      if (m.stock) m.fresh = false;
       const id = m.inst.id, vol = this.vol[id];
       this.vol[id] = 0;
       return { price: m.last, vol };
     }
     ingest(m, tSec, price, vol) {
+      if (m.stock) return; // stock candles are refetched whole: ticks would draw bars outside the session
       for (const tf of Object.keys(TF_SECS)) {
         const c = this.cache.get(`${m.inst.id}|${tf}`);
         if (c) ingestAligned(c.bars, TF_SECS[tf], tSec, price, vol);
@@ -952,7 +1173,7 @@
     }
     close() {
       this.closed = true;
-      clearInterval(this.timer); clearInterval(this.watchdog); clearTimeout(this.reconnect);
+      clearInterval(this.timer); clearInterval(this.watchdog); clearInterval(this.stockTimer); clearTimeout(this.reconnect);
       if (this.ws) try { this.ws.close(); } catch (_) { /* already closed */ }
     }
   }
@@ -997,7 +1218,7 @@
     }
   }
 
-  async function connect() {
+  async function connect(opts = {}) {
     const onPages = typeof location !== 'undefined' && (location.protocol === 'file:' || /github\.io$/.test(location.hostname));
     if (!onPages) {
       try {
@@ -1012,7 +1233,7 @@
       } catch (_) { /* no server: fall through to the in-browser engine */ }
     }
     if (!(typeof window !== 'undefined' && /[?&]data=simulated\b/.test(location.search))) {
-      try { return await LiveBackend.create(); } catch (_) { /* Binance unreachable: use simulated data */ }
+      try { return await LiveBackend.create(opts); } catch (_) { /* Binance unreachable: use simulated data */ }
     }
     return new LocalBackend();
   }
@@ -1020,7 +1241,7 @@
   const OT = {
     SCALE, TF_SECS, INSTRUMENTS, resample, findBarIndex, ingestTick, sma, ema, rsi, macd, bollinger, atr, stochastic, vwap,
     notional, pnlMicro, feeMicro, toMicro, fromMicro, PaperEngine, EngineError, syntheticBook, linePriceAt, evaluateAlerts,
-    Replay, minuteHistory, dailyHistory, LocalBackend, LiveBackend, ingestAligned, RemoteBackend, connect,
+    Replay, minuteHistory, dailyHistory, LocalBackend, LiveBackend, ingestAligned, RemoteBackend, connect, usSession,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = OT;
   else root.OT = OT;
